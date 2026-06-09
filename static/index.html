@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShieldGuard AI - Spam & Text Safety Classifier</title>
+    <meta name="description" content="A premium AI-powered spam and message safety classification system utilizing OpenAI's GPT-4o Mini, FastAPI, and SQLite.">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Outfit', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#f5f3ff',
+                            100: '#ede9fe',
+                            200: '#ddd6fe',
+                            300: '#c084fc',
+                            400: '#a78bfa',
+                            500: '#8b5cf6',
+                            600: '#7c3aed',
+                            700: '#6d28d9',
+                            800: '#5b21b6',
+                            900: '#4c1d95',
+                            950: '#07050f', // Cosmic dark background
+                        }
+                    },
+                    boxShadow: {
+                        'neon-purple': '0 0 15px rgba(124, 58, 237, 0.4)',
+                        'neon-emerald': '0 0 15px rgba(16, 185, 129, 0.4)',
+                        'neon-rose': '0 0 15px rgba(244, 63, 94, 0.4)',
+                    }
+                }
+            }
+        }
+    </script>
+    
+    <!-- Custom Styles for Scrollbars and Custom UI Enhancements -->
+    <style>
+        /* Glassmorphism glass card */
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.07);
+        }
+        
+        .glass-input {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: #fff;
+            transition: all 0.3s ease;
+        }
+        .glass-input:focus {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: #a78bfa;
+            box-shadow: 0 0 10px rgba(167, 139, 250, 0.2);
+            outline: none;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.01);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.25);
+        }
+
+        /* Animations */
+        @keyframes pulse-slow {
+            0%, 100% { transform: scale(1); opacity: 0.4; }
+            50% { transform: scale(1.1); opacity: 0.6; }
+        }
+        .animate-pulse-slow {
+            animation: pulse-slow 8s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-brand-950 text-slate-100 min-h-screen flex flex-col font-sans relative overflow-x-hidden">
+
+    <!-- Background decorative blur elements -->
+    <div class="absolute top-[-20%] left-[-10%] w-[500px] h-[500px] rounded-full bg-brand-700/10 blur-[120px] animate-pulse-slow pointer-events-none"></div>
+    <div class="absolute bottom-[-10%] right-[-10%] w-[600px] h-[600px] rounded-full bg-rose-700/5 blur-[150px] animate-pulse-slow pointer-events-none" style="animation-delay: 4s;"></div>
+    <div class="absolute top-[30%] right-[10%] w-[400px] h-[400px] rounded-full bg-blue-700/5 blur-[100px] animate-pulse-slow pointer-events-none" style="animation-delay: 2s;"></div>
+
+    <!-- Main Navigation / Header -->
+    <header class="border-b border-white/5 py-4 px-6 relative z-10 glass-card">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="h-10 w-10 rounded-xl bg-gradient-to-tr from-brand-600 to-rose-500 flex items-center justify-center shadow-lg shadow-brand-500/20">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6 text-white">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 id="main-title" class="text-xl font-bold bg-gradient-to-r from-white via-slate-100 to-brand-300 bg-clip-text text-transparent">
+                        ShieldGuard AI
+                    </h1>
+                    <p class="text-xs text-slate-400">Spam Classification System</p>
+                </div>
+            </div>
+
+            <!-- API Status Badge -->
+            <div class="flex items-center gap-3 text-xs bg-white/5 px-4 py-2 rounded-xl border border-white/5">
+                <span class="relative flex h-2 w-2">
+                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                    <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                </span>
+                <span class="text-slate-300">Backend:</span>
+                <span id="api-mode" class="font-semibold text-brand-300">Connecting...</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 relative z-10 flex flex-col gap-8">
+        
+        <!-- Stats Row -->
+        <section aria-label="System Metrics" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Stat 1: Total Classified -->
+            <div id="stat-total" class="glass-card rounded-2xl p-5 relative overflow-hidden group hover:border-white/15 transition-all">
+                <div class="absolute top-0 right-0 h-24 w-24 bg-brand-500/5 rounded-full blur-xl translate-x-4 -translate-y-4"></div>
+                <h3 class="text-sm font-medium text-slate-400">Total Classified</h3>
+                <div class="mt-2 flex items-baseline justify-between">
+                    <span id="total-count" class="text-3xl font-bold text-white">0</span>
+                    <span class="text-xs text-brand-300 bg-brand-500/10 px-2 py-0.5 rounded-md">Logs</span>
+                </div>
+            </div>
+
+            <!-- Stat 2: Spam Detected -->
+            <div id="stat-spam" class="glass-card rounded-2xl p-5 relative overflow-hidden group hover:border-white/15 transition-all">
+                <div class="absolute top-0 right-0 h-24 w-24 bg-rose-500/5 rounded-full blur-xl translate-x-4 -translate-y-4"></div>
+                <h3 class="text-sm font-medium text-slate-400">Spam Detected</h3>
+                <div class="mt-2 flex items-baseline justify-between">
+                    <span id="spam-count" class="text-3xl font-bold text-rose-400">0</span>
+                    <span id="spam-pct" class="text-xs text-rose-300 bg-rose-500/10 px-2 py-0.5 rounded-md">0%</span>
+                </div>
+            </div>
+
+            <!-- Stat 3: Legit Messages -->
+            <div id="stat-legit" class="glass-card rounded-2xl p-5 relative overflow-hidden group hover:border-white/15 transition-all">
+                <div class="absolute top-0 right-0 h-24 w-24 bg-emerald-500/5 rounded-full blur-xl translate-x-4 -translate-y-4"></div>
+                <h3 class="text-sm font-medium text-slate-400">Legit Messages</h3>
+                <div class="mt-2 flex items-baseline justify-between">
+                    <span id="legit-count" class="text-3xl font-bold text-emerald-400">0</span>
+                    <span id="legit-pct" class="text-xs text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-md">0%</span>
+                </div>
+            </div>
+
+            <!-- Stat 4: Avg Latency -->
+            <div id="stat-latency" class="glass-card rounded-2xl p-5 relative overflow-hidden group hover:border-white/15 transition-all">
+                <div class="absolute top-0 right-0 h-24 w-24 bg-blue-500/5 rounded-full blur-xl translate-x-4 -translate-y-4"></div>
+                <h3 class="text-sm font-medium text-slate-400">Avg Latency</h3>
+                <div class="mt-2 flex items-baseline justify-between">
+                    <span id="avg-latency" class="text-3xl font-bold text-blue-400">0 ms</span>
+                    <span class="text-xs text-blue-300 bg-blue-500/10 px-2 py-0.5 rounded-md">Speed</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Main Workspace: Interactive Tools & Presets -->
+        <section aria-label="Interactive Workspace" class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <!-- Left Side: Interactive Unified Analyzer -->
+            <div class="lg:col-span-8 flex flex-col gap-6">
+                <div class="glass-card rounded-2xl overflow-hidden flex flex-col h-full">
+                    <!-- Analyzer Card Header -->
+                    <div class="border-b border-white/5 bg-white/[0.01] px-6 py-4">
+                        <h2 class="text-base font-semibold text-white">Strict Pattern Analyzer</h2>
+                        <p class="text-xs text-slate-400">Paste any text block to detect if it contains all four required verification fields (Full name, Phone number, Confirm Your Postal Code, and conditional_question_2) to classify as SPAM.</p>
+                    </div>
+
+                    <!-- Content Panel -->
+                    <div class="p-6 flex-1 flex flex-col gap-6">
+                        <div class="flex flex-col gap-4">
+                            <div>
+                                <label for="message-input" class="block text-sm font-medium text-slate-400 mb-2">Content to Analyze</label>
+                                <textarea id="message-input" rows="10" class="w-full rounded-xl p-4 glass-input focus:ring-1 focus:ring-brand-400 text-sm resize-none placeholder-slate-500" placeholder="Paste your content here to analyze (e.g. emails with headers, chat snippets, SMS alerts, or simple text)..."></textarea>
+                            </div>
+
+                            <div class="flex justify-between items-center">
+                                <button id="btn-clear-input" class="text-xs text-slate-400 hover:text-white px-3 py-1.5 rounded-lg border border-white/5 hover:bg-white/5 transition-all">
+                                    Clear Input
+                                </button>
+                                <button id="btn-classify" class="bg-gradient-to-r from-brand-600 to-brand-500 hover:from-brand-500 hover:to-brand-400 text-white font-medium text-sm px-6 py-2.5 rounded-xl shadow-lg hover:shadow-brand-500/20 active:scale-98 transition-all flex items-center gap-2">
+                                    <span>Analyze Content</span>
+                                    <svg id="classify-spinner" class="animate-spin h-4 w-4 text-white hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                                    </svg>
+                                </button>
+                            </div>
+
+                            <!-- Result Outlet -->
+                            <div id="single-result-box" class="hidden mt-4 rounded-xl p-5 border transition-all animate-fade-in">
+                                <div class="flex justify-between items-start">
+                                    <div>
+                                        <h4 class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Analysis Result</h4>
+                                        <div class="flex items-center gap-3 mt-1.5">
+                                            <span id="result-badge" class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider">
+                                                SPAM
+                                            </span>
+                                            <span id="result-latency" class="text-xs text-slate-400">0 ms</span>
+                                        </div>
+                                    </div>
+                                    <span class="text-xs text-slate-500" id="result-timestamp">Just now</span>
+                                </div>
+                                <div class="mt-4 pt-4 border-t border-white/5">
+                                    <p class="text-xs text-slate-400 mb-1">Analyzed Text:</p>
+                                    <p id="result-message" class="text-sm text-slate-200 italic font-light line-clamp-3 overflow-y-auto max-h-24"></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Side: Interactive Preset Test Cases -->
+            <aside aria-label="Preset Test Cases" class="lg:col-span-4 flex flex-col gap-6">
+                <div class="glass-card rounded-2xl p-6 flex flex-col gap-4">
+                    <div>
+                        <h2 class="text-base font-semibold text-white">Preset Test Cases</h2>
+                        <p class="text-xs text-slate-400 mt-1">Click any sample to load it into the analyzer immediately.</p>
+                    </div>
+
+                    <div class="flex flex-col gap-3">
+                        <!-- Case 1: Genuine Customer Message -->
+                        <button class="preset-card text-left p-3.5 rounded-xl border border-white/5 bg-white/[0.01] hover:bg-white/5 hover:border-brand-500/30 transition-all group" data-text="Hi, I need help with my order.">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-xs font-semibold text-emerald-400 group-hover:text-emerald-300">Genuine Customer</span>
+                                <span class="text-[10px] text-slate-500 bg-white/5 px-2 py-0.5 rounded">NOT_SPAM</span>
+                            </div>
+                            <p class="text-xs text-slate-300 line-clamp-1 italic">"Hi, I need help with my order."</p>
+                        </button>
+
+                        <!-- Case 2: Promotional Offer -->
+                        <button class="preset-card text-left p-3.5 rounded-xl border border-white/5 bg-white/[0.01] hover:bg-white/5 hover:border-brand-500/30 transition-all group" data-text="Buy now and get 90% discount! Limited time offer.">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-xs font-semibold text-emerald-400 group-hover:text-emerald-300">Promo (No 4-fields)</span>
+                                <span class="text-[10px] text-slate-500 bg-white/5 px-2 py-0.5 rounded">NOT_SPAM</span>
+                            </div>
+                            <p class="text-xs text-slate-300 line-clamp-1 italic">"Buy now and get 90% discount!..."</p>
+                        </button>
+
+                        <!-- Case 3: Raw Structured Dump (SPAM) -->
+                        <button class="preset-card text-left p-3.5 rounded-xl border border-white/5 bg-white/[0.01] hover:bg-white/5 hover:border-brand-500/30 transition-all group" data-text="Full name: Kishore&#10;Phone number: 09490948139&#10;Confirm Your Postal Code: 500010&#10;conditional_question_2: Hyderabad">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-xs font-semibold text-rose-400 group-hover:text-rose-300">Raw Dump (No Context)</span>
+                                <span class="text-[10px] text-slate-500 bg-white/5 px-2 py-0.5 rounded">SPAM</span>
+                            </div>
+                            <p class="text-xs text-slate-300 line-clamp-1 italic">"Full name: Kishore\nPhone..."</p>
+                        </button>
+
+                        <!-- Case 4: Conversational Form (NOT_SPAM) -->
+                        <button class="preset-card text-left p-3.5 rounded-xl border border-white/5 bg-white/[0.01] hover:bg-white/5 hover:border-brand-500/30 transition-all group" data-text="Hello Team,&#10;&#10;Please verify the below details.&#10;&#10;Full name: Rahul Sharma&#10;Phone number: 9876543210&#10;Confirm Your Postal Code: 600028&#10;conditional_question_2: Chennai&#10;&#10;Thank you.">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-xs font-semibold text-emerald-400 group-hover:text-emerald-300">Conversational Form</span>
+                                <span class="text-[10px] text-slate-500 bg-white/5 px-2 py-0.5 rounded">NOT_SPAM</span>
+                            </div>
+                            <p class="text-xs text-slate-300 line-clamp-1 italic">"Hello Team,\n\nPlease verify..."</p>
+                        </button>
+
+                        <!-- Case 5: Incomplete Pattern (NOT_SPAM) -->
+                        <button class="preset-card text-left p-3.5 rounded-xl border border-white/5 bg-white/[0.01] hover:bg-white/5 hover:border-brand-500/30 transition-all group" data-text="Registration Form:&#10;Full name: Rahul Sharma&#10;Phone number: 9876543210&#10;Confirm Your Postal Code: 600028">
+                            <div class="flex justify-between items-center mb-1">
+                                <span class="text-xs font-semibold text-emerald-400 group-hover:text-emerald-300">Incomplete (Only 3-fields)</span>
+                                <span class="text-[10px] text-slate-500 bg-white/5 px-2 py-0.5 rounded">NOT_SPAM</span>
+                            </div>
+                            <p class="text-xs text-slate-300 line-clamp-1 italic">"Full name: Rahul Sharma\nPhone..."</p>
+                        </button>
+                    </div>
+                </div>
+            </aside>
+        </section>
+
+        <!-- Bottom Log History & Monitoring -->
+        <section aria-label="Classification History" class="glass-card rounded-2xl p-6 flex flex-col gap-6">
+            <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+                <div>
+                    <h2 class="text-base font-semibold text-white">Classification Logs & Audit History</h2>
+                    <p class="text-xs text-slate-400 mt-1">Review live logs stored in the local SQLite database.</p>
+                </div>
+
+                <div class="flex flex-wrap items-center gap-3">
+                    <!-- History Filter Badges -->
+                    <div class="flex rounded-xl bg-white/5 p-1 border border-white/5">
+                        <button id="filter-all" class="text-xs font-medium px-3 py-1.5 rounded-lg bg-brand-500 text-white transition-all">All</button>
+                        <button id="filter-spam" class="text-xs font-medium px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition-all">Spam</button>
+                        <button id="filter-legit" class="text-xs font-medium px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition-all">Legit</button>
+                        <button id="filter-errors" class="text-xs font-medium px-3 py-1.5 rounded-lg text-slate-400 hover:text-white transition-all">Errors</button>
+                    </div>
+
+                    <!-- Reset Log DB Button -->
+                    <button id="btn-clear-history" class="text-xs font-semibold text-rose-400 hover:text-rose-300 border border-rose-500/10 hover:border-rose-500/20 hover:bg-rose-500/5 px-4.5 py-2.5 rounded-xl transition-all">
+                        Clear SQLite DB
+                    </button>
+                </div>
+            </div>
+
+            <!-- History Table -->
+            <div class="overflow-x-auto border border-white/5 rounded-xl bg-white/[0.005]">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b border-white/5 text-slate-400 text-xs font-medium uppercase tracking-wider bg-white/[0.01]">
+                            <th class="py-3 px-4">Time</th>
+                            <th class="py-3 px-4">Message Text</th>
+                            <th class="py-3 px-4">Classification</th>
+                            <th class="py-3 px-4">Latency</th>
+                            <th class="py-3 px-4 text-right">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="history-table-body" class="divide-y divide-white/5 text-sm">
+                        <tr>
+                            <td colspan="5" class="py-8 text-center text-slate-500 text-xs">
+                                Loading historical logs...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- History Pagination / Info -->
+            <div class="flex justify-between items-center text-xs text-slate-400">
+                <div>
+                    Showing latest <span id="showing-count" class="font-bold text-slate-200">0</span> items
+                </div>
+                <button id="btn-refresh-history" class="flex items-center gap-1.5 text-brand-300 hover:text-white transition-all">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-3.5 h-3.5">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+                    </svg>
+                    <span>Refresh Logs</span>
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="border-t border-white/5 py-6 text-center text-xs text-slate-500 mt-auto relative z-10 glass-card">
+        <p>&copy; 2026 ShieldGuard AI System. Powered by FastAPI, SQLite, and OpenAI GPT-4o Mini.</p>
+    </footer>
+
+    <!-- JS script -->
+    <script src="/static/app.js"></script>
+</body>
+</html>
