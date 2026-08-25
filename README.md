@@ -58,3 +58,5 @@ python -m uvicorn app.main:app --reload
 ### 5. Access the Web Dashboard
 Navigate to the following address in your browser:
 **[http://127.0.0.1:8000/](http://127.0.0.1:8000/)**
+
+project linkedIn link : https://lnkd.in/p/gKDwejRu
